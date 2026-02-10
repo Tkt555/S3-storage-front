@@ -1,0 +1,2027 @@
+<!DOCTYPE html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <title>S3 Browser – Авторизация и просмотр файлов</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <style>
+      :root {
+        --bg: #050816;
+        --bg-elevated: #0f172a;
+        --bg-elevated-soft: #111827;
+        --accent: #38bdf8;
+        --accent-soft: rgba(56, 189, 248, 0.15);
+        --accent-strong: #0ea5e9;
+        --danger: #ef4444;
+        --text: #e5e7eb;
+        --text-muted: #9ca3af;
+        --border-subtle: rgba(148, 163, 184, 0.4);
+        --radius-lg: 16px;
+        --radius-md: 12px;
+        --shadow-soft: 0 18px 60px rgba(15, 23, 42, 0.7);
+        --shadow-chip: 0 10px 30px rgba(15, 23, 42, 0.9);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text",
+          "Segoe UI", sans-serif; 
+        background: radial-gradient(circle at top, #0b1120, #020617 55%);
+        color: var(--text);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+      }
+
+      .app-shell {
+        width: 100%;
+        max-width: 1100px;
+        min-height: 560px;
+        border-radius: 32px;
+        background: radial-gradient(circle at 0% 0%, rgba(56, 189, 248, 0.09), transparent 55%),
+          radial-gradient(circle at 100% 100%, rgba(139, 92, 246, 0.08), transparent 55%),
+          linear-gradient(145deg, #020617 0%, #020617 45%, #020617 100%);
+        border: 1px solid rgba(148, 163, 184, 0.28);
+        box-shadow: 0 30px 120px rgba(15, 23, 42, 0.9);
+        padding: 1px;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .app-inner {
+        border-radius: 32px;
+        background: radial-gradient(circle at top left, rgba(15, 23, 42, 0.95), rgba(15, 23, 42, 0.98));
+        padding: 20px 22px 22px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        position: relative;
+        isolation: isolate;
+      }
+
+      .app-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .brand-logo {
+        position: relative;
+        width: 36px;
+        height: 36px;
+        border-radius: 999px;
+        background: radial-gradient(circle at 30% 10%, #7dd3fc, #38bdf8 35%, #0ea5e9 55%, #0369a1 100%);
+        box-shadow: 0 14px 40px rgba(56, 189, 248, 0.65);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+      }
+
+      .brand-logo::before {
+     Супе   content: "";
+        position: absolute;
+        inset: 5px;
+        border-radius: inherit;
+        border: 1px solid rgba(15, 23, 42, 0.3);
+        background: radial-gradient(circle at 20% 0%, rgba(255, 255, 255, 0.28), transparent 55%);
+        mix-blend-mode: screen;
+      }
+
+      .brand-initials {
+        position: relative;
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #e0f2fe;
+        text-shadow: 0 4px 16px rgba(15, 23, 42, 0.9);
+      }
+
+      .brand-text {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .brand-title {
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #e5e7eb;
+      }
+
+      .brand-subtitle {
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .chip {
+        padding: 6px 11px;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.9);
+        border: 1px solid rgba(148, 163, 184, 0.4);
+        box-shadow: var(--shadow-chip);
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 11px;
+        color: var(--text-muted);
+      }
+
+      .chip-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 999px;
+        background: radial-gradient(circle at 30% 30%, #bbf7d0, #22c55e);
+        box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.3);
+      }
+
+      .chip-accent {
+        background: var(--accent-soft);
+        border-color: rgba(56, 189, 248, 0.6);
+        color: #e0f2fe;
+        box-shadow: 0 14px 40px rgba(56, 189, 248, 0.45);
+      }
+
+      .chip-accent .chip-dot {
+        background: radial-gradient(circle at 30% 30%, #e0f2fe, #38bdf8);
+        box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.3);
+      }
+
+      .header-tabs {
+        margin-top: 10px;
+        display: inline-flex;
+        padding: 3px;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.96);
+        border: 1px solid rgba(31, 41, 55, 0.9);
+        box-shadow: 0 10px 30px rgba(15, 23, 42, 0.9);
+      }
+
+      .tab {
+        position: relative;
+        border: none;
+        background: transparent;
+        color: var(--text-muted);
+        font-size: 12px;
+        padding: 6px 18px;
+        border-radius: 999px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        transition: color 0.18s ease, transform 0.18s ease;
+      }
+
+      .tab span.badge {
+        font-size: 10px;
+        padding: 2px 6px;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.9);
+        border: 1px solid rgba(148, 163, 184, 0.4);
+        color: var(--text-muted);
+      }
+
+      .tab-active {
+        color: #e5e7eb;
+      }
+
+      .tab-active::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        background: radial-gradient(circle at 0% 0%, rgba(56, 189, 248, 0.22), transparent 60%),
+          radial-gradient(circle at 100% 100%, rgba(129, 140, 248, 0.16), transparent 55%),
+          linear-gradient(135deg, rgba(15, 23, 42, 0.9), rgba(17, 24, 39, 0.95));
+        box-shadow: 0 14px 40px rgba(56, 189, 248, 0.28);
+        z-index: -1;
+      }
+
+      .divider {
+        height: 1px;
+        background: linear-gradient(
+          90deg,
+          transparent,
+          rgba(148, 163, 184, 0.4),
+          transparent
+        );
+        margin: 4px 0 8px;
+      }
+
+      .app-content {
+        flex: 1;
+        display: grid;
+        grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr);
+        gap: 16px;
+        align-items: stretch;
+      }
+
+      .app-content.view-auth,
+      .app-content.view-browser {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .card {
+        position: relative;
+        border-radius: var(--radius-lg);
+        background: radial-gradient(circle at top left, rgba(15, 23, 42, 0.98), rgba(17, 24, 39, 0.98));
+        border: 1px solid rgba(31, 41, 55, 0.95);
+        box-shadow: var(--shadow-soft);
+        padding: 18px 18px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        overflow: hidden;
+      }
+
+      .card::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(circle at top, rgba(56, 189, 248, 0.16), transparent 55%);
+        opacity: 0.4;
+        mix-blend-mode: screen;
+        pointer-events: none;
+      }
+
+      .card-inner {
+        position: relative;
+        z-index: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        height: 100%;
+      }
+
+      .card-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 8px;
+      }
+
+      .card-title {
+        font-size: 15px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .badge-soft {
+        font-size: 11px;
+        padding: 3px 8px;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.9);
+        border: 1px solid rgba(148, 163, 184, 0.4);
+        color: var(--text-muted);
+      }
+
+      .card-subtitle {
+        font-size: 12px;
+        color: var(--text-muted);
+        max-width: 280px;
+      }
+
+      .hint {
+        font-size: 11px;
+        color: var(--text-muted);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .hint-dot {
+        width: 4px;
+        height: 4px;
+        border-radius: 999px;
+        background: var(--accent);
+      }
+
+      .form {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .field-group {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .field-label-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+
+      .field-label-main {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .field-label-main span.key {
+        font-size: 11px;
+        padding: 1px 6px;
+        border-radius: 999px;
+        border: 1px solid rgba(148, 163, 184, 0.6);
+        color: var(--text-muted);
+      }
+
+      label {
+        font-size: 13px;
+        font-weight: 500;
+        color: #e5e7eb;
+      }
+
+      .input {
+        width: 100%;
+        border-radius: 12px;
+        border: 1px solid rgba(31, 41, 55, 0.9);
+        background: radial-gradient(circle at top, rgba(15, 23, 42, 0.98), rgba(15, 23, 42, 0.99));
+        color: var(--text);
+        font-size: 13px;
+        padding: 9px 10px;
+        outline: none;
+        transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease, transform 0.08s ease;
+      }
+
+      .input::placeholder {
+        color: var(--text-muted);
+      }
+
+      .input:focus-visible {
+        border-color: rgba(56, 189, 248, 0.9);
+        box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.4), 0 0 0 10px rgba(56, 189, 248, 0.07);
+        background: radial-gradient(circle at top, rgba(15, 23, 42, 0.96), rgba(15, 23, 42, 0.99));
+        transform: translateY(-0.5px);
+      }
+
+      .input-error {
+        border-color: rgba(239, 68, 68, 0.8);
+      }
+
+      .error-text {
+        font-size: 11px;
+        color: #fecaca;
+      }
+
+      .input-row {
+        display: flex;
+        gap: 8px;
+      }
+
+      .input-row > .input {
+        flex: 1;
+      }
+
+      .btn {
+        border-radius: 999px;
+        border: none;
+        padding: 9px 14px;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease, opacity 0.12s ease;
+      }
+
+      .btn-primary {
+        background: radial-gradient(circle at 20% 0%, #7dd3fc, #38bdf8 40%, #0ea5e9 70%, #0369a1 100%);
+        color: #0b1120;
+        box-shadow: 0 18px 45px rgba(56, 189, 248, 0.6);
+      }
+
+      .btn-primary:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 22px 60px rgba(56, 189, 248, 0.75);
+      }
+
+      .btn-primary:active {
+        transform: translateY(0.5px) scale(0.99);
+        box-shadow: 0 10px 30px rgba(56, 189, 248, 0.6);
+      }
+
+      .btn-ghost {
+        background: transparent;
+        color: var(--text-muted);
+        padding-inline: 10px;
+      }
+
+      .btn-ghost:hover {
+        color: #e5e7eb;
+        background: rgba(15, 23, 42, 0.9);
+      }
+
+      .btn:disabled {
+        opacity: 0.6;
+        cursor: default;
+        transform: none;
+        box-shadow: none;
+      }
+
+      .btn-icon {
+        width: 16px;
+        height: 16px;
+        border-radius: 999px;
+        border: 1px solid rgba(15, 23, 42, 0.8);
+        background: rgba(15, 23, 42, 0.9);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 10px;
+      }
+
+      .eye-icon {
+        width: 10px;
+        height: 10px;
+        border-radius: 999px;
+        background: #e5e7eb;
+        transition: all 0.12s ease;
+        position: relative;
+      }
+
+      .btn-ghost:hover .eye-icon {
+        background: var(--accent);
+      }
+
+      .eye-icon.hidden {
+        background: transparent;
+        border: 1.5px solid #e5e7eb;
+        width: 10px;
+        height: 10px;
+      }
+
+      .btn-ghost:hover .eye-icon.hidden {
+        border-color: var(--accent);
+      }
+
+      /* Синий цвет когда пароль видим */
+      .btn-ghost.password-visible .eye-icon {
+        background: var(--accent);
+      }
+
+      .btn-ghost.password-visible .eye-icon.hidden {
+        border-color: var(--accent);
+      }
+
+      .checkbox-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 2px;
+      }
+
+      .checkbox-left {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+
+      .checkbox {
+        appearance: none;
+        width: 15px;
+        height: 15px;
+        border-radius: 5px;
+        border: 1px solid rgba(148, 163, 184, 0.8);
+        background: rgba(15, 23, 42, 0.95);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        position: relative;
+        transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease, transform 0.06s ease;
+      }
+
+      .checkbox::before {
+        content: "";
+        width: 9px;
+        height: 9px;
+        border-radius: 3px;
+        background: radial-gradient(circle at 30% 0%, #e0f2fe, #38bdf8);
+        opacity: 0;
+        transform: scale(0.6);
+        transition: opacity 0.14s ease, transform 0.14s ease;
+      }
+
+      .checkbox:checked {
+        border-color: rgba(56, 189, 248, 0.9);
+        background: radial-gradient(circle at 30% 0%, rgba(56, 189, 248, 0.25), rgba(15, 23, 42, 0.98));
+        box-shadow: 0 0 0 6px rgba(56, 189, 248, 0.08);
+      }
+
+      .checkbox:checked::before {
+        opacity: 1;
+        transform: scale(1);
+      }
+
+      .help-link {
+        font-size: 12px;
+        color: var(--accent-strong);
+        border-bottom: 1px dotted rgba(56, 189, 248, 0.6);
+        cursor: pointer;
+      }
+
+      .footer {
+        margin-top: auto;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding-top: 6px;
+        border-top: 1px solid rgba(31, 41, 55, 0.9);
+        font-size: 11px;
+        color: var(--text-muted);
+      }
+
+      .footer span.mono {
+        font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco,
+          Consolas, "Liberation Mono", "Courier New", monospace;
+      }
+
+      .sparkle {
+        position: absolute;
+        width: 90px;
+        height: 90px;
+        border-radius: 999px;
+        background: radial-gradient(circle, rgba(56, 189, 248, 0.12), transparent 60%);
+        top: -25px;
+        right: -10px;
+        opacity: 0.6;
+        pointer-events: none;
+        filter: blur(0.5px);
+      }
+
+      /* File browser area */
+
+      .browser-layout {
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+        gap: 10px;
+        height: 100%;
+      }
+
+      .browser-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .current-path-wrap {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+
+      .path-label {
+        font-size: 12px;
+        color: var(--text-muted);
+        flex-shrink: 0;
+      }
+
+      .toolbar-right {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .date-filter-wrap {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+
+      .date-filter-label {
+        font-size: 12px;
+        color: var(--text-muted);
+        white-space: nowrap;
+      }
+
+      .date-input {
+        width: auto;
+        min-width: 130px;
+        padding: 6px 8px;
+        font-size: 12px;
+      }
+
+      .date-sep {
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+
+      .btn-small {
+        padding: 6px 10px;
+        font-size: 11px;
+      }
+
+      .date-quick-label {
+        font-size: 11px;
+        color: var(--text-muted);
+        margin-left: 4px;
+      }
+
+      .date-quick-btn {
+        padding: 4px 8px;
+        font-size: 11px;
+      }
+
+      .date-quick-select-wrap {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .date-quick-trigger {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 10px;
+        font-size: 12px;
+        color: var(--text);
+        background: rgba(15, 23, 42, 0.95);
+        border: 1px solid rgba(31, 41, 55, 0.9);
+        border-radius: 8px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+
+      .date-quick-trigger:hover {
+        border-color: rgba(56, 189, 248, 0.5);
+        background: rgba(30, 41, 59, 0.95);
+      }
+
+      .date-quick-trigger-arrow {
+        font-size: 10px;
+        opacity: 0.8;
+        transition: transform 0.2s;
+      }
+
+      .date-quick-select-wrap.open .date-quick-trigger-arrow {
+        transform: rotate(180deg);
+      }
+
+      .date-quick-dropdown {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        margin-top: 4px;
+        padding: 8px;
+        background: rgba(15, 23, 42, 0.98);
+        border: 1px solid rgba(31, 41, 55, 0.9);
+        border-radius: 10px;
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+        z-index: 100;
+        min-width: 100%;
+      }
+
+      .date-quick-dropdown.hidden {
+        display: none;
+      }
+
+      .date-quick-options {
+        display: flex;
+        flex-wrap: wrap;
+        flex-direction: row;
+        gap: 4px;
+        max-width: 420px;
+        max-height: 180px;
+        overflow-y: auto;
+        overflow-x: hidden;
+      }
+
+      .date-quick-opt {
+        padding: 6px 12px;
+        font-size: 12px;
+        color: var(--text-muted);
+        background: transparent;
+        border: 1px solid transparent;
+        border-radius: 6px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+
+      .date-quick-opt:hover {
+        color: var(--text);
+        background: rgba(56, 189, 248, 0.15);
+        border-color: rgba(56, 189, 248, 0.3);
+      }
+
+      .date-quick-opt.active {
+        color: #e0f2fe;
+        background: rgba(56, 189, 248, 0.25);
+        border-color: rgba(56, 189, 248, 0.6);
+      }
+
+      .page-size-wrap {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .page-size-label {
+        font-size: 12px;
+        color: var(--text-muted);
+        white-space: nowrap;
+      }
+
+      .page-size-select {
+        padding: 6px 10px;
+        border-radius: 999px;
+        border: 1px solid rgba(31, 41, 55, 0.9);
+        background: rgba(15, 23, 42, 0.95);
+        color: var(--text);
+        font-size: 12px;
+        cursor: pointer;
+      }
+
+      .breadcrumbs {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+
+      .breadcrumbs span.segment {
+        padding: 3px 7px;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.9);
+        border: 1px solid rgba(31, 41, 55, 0.9);
+      }
+
+      .breadcrumbs span.segment-active {
+        border-color: rgba(56, 189, 248, 0.8);
+        color: #e0f2fe;
+        background: radial-gradient(circle at 0% 0%, rgba(56, 189, 248, 0.28), rgba(15, 23, 42, 0.98));
+      }
+
+      .search-box {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 10px;
+        border-radius: 999px;
+        border: 1px solid rgba(31, 41, 55, 0.9);
+        background: rgba(15, 23, 42, 0.95);
+        font-size: 12px;
+        color: var(--text-muted);
+        min-width: 0;
+      }
+
+      .search-input {
+        border: none;
+        outline: none;
+        background: transparent;
+        font-size: 12px;
+        color: var(--text);
+        min-width: 0;
+      }
+
+      .search-input::placeholder {
+        color: var(--text-muted);
+      }
+
+      .table-wrapper {
+        border-radius: 14px;
+        background: radial-gradient(circle at top, rgba(15, 23, 42, 0.98), rgba(15, 23, 42, 0.99));
+        border: 1px solid rgba(31, 41, 55, 0.9);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+
+      .selection-bar {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 8px 12px;
+        background: rgba(15, 23, 42, 0.98);
+        border-bottom: 1px solid rgba(31, 41, 55, 0.9);
+        font-size: 12px;
+      }
+
+      .selection-bar.hidden {
+        display: none;
+      }
+
+      .selection-count {
+        color: var(--text-muted);
+      }
+
+      .row-checkbox {
+        width: 16px;
+        height: 16px;
+        cursor: pointer;
+        accent-color: var(--accent);
+      }
+
+      .col-checkbox {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .table-header {
+        display: grid;
+        grid-template-columns: 36px 32px minmax(0, 2.4fr) minmax(0, 1.2fr) minmax(0, 1.2fr) 40px;
+        gap: 6px;
+        padding: 8px 10px;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--text-muted);
+        background: rgba(15, 23, 42, 0.98);
+        border-bottom: 1px solid rgba(31, 41, 55, 0.9);
+      }
+
+      .table-header .sortable {
+        cursor: pointer;
+        user-select: none;
+      }
+
+      .table-header .sortable:hover {
+        color: var(--text);
+      }
+
+      .sort-arrow {
+        opacity: 0;
+        margin-left: 4px;
+      }
+
+      .table-header .sortable.active .sort-arrow {
+        opacity: 1;
+      }
+
+      .table-header .sortable.desc .sort-arrow::after {
+        content: " \u2193";
+      }
+
+      .table-header .sortable.asc .sort-arrow::after {
+        content: " \u2191";
+      }
+
+      .pagination-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 8px 10px;
+        border-top: 1px solid rgba(31, 41, 55, 0.9);
+        background: rgba(15, 23, 42, 0.98);
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+
+      .pagination-controls {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .pagination-btn {
+        padding: 4px 8px;
+        min-width: 32px;
+      }
+
+      .page-numbers {
+        display: flex;
+        gap: 4px;
+      }
+
+      .page-num {
+        padding: 4px 8px;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+
+      .page-num.active {
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+
+      .table-body {
+        flex: 1;
+        overflow: auto;
+      }
+
+      .table-row {
+        display: grid;
+        grid-template-columns: 36px 32px minmax(0, 2.4fr) minmax(0, 1.2fr) minmax(0, 1.2fr) 40px;
+        gap: 6px;
+        padding: 7px 10px;
+        font-size: 12px;
+        align-items: center;
+        cursor: default;
+        transition: background 0.12s ease, transform 0.08s ease;
+      }
+
+      .table-row:nth-child(even) {
+        background: rgba(15, 23, 42, 0.96);
+      }
+
+      .table-row:hover {
+        background: rgba(15, 23, 42, 0.98);
+        transform: translateY(-0.5px);
+      }
+
+      .table-cell-muted {
+        color: var(--text-muted);
+      }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 7px;
+        border-radius: 999px;
+        font-size: 11px;
+      }
+
+      .pill-folder {
+        background: rgba(30, 64, 175, 0.2);
+        color: #bfdbfe;
+        border: 1px solid rgba(59, 130, 246, 0.4);
+      }
+
+      .pill-file {
+        background: rgba(22, 163, 74, 0.16);
+        color: #bbf7d0;
+        border: 1px solid rgba(34, 197, 94, 0.5);
+      }
+
+      .row-icon {
+        width: 18px;
+        height: 18px;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.9);
+        border: 1px solid rgba(31, 41, 55, 0.95);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 10px;
+        color: var(--text-muted);
+      }
+
+      .row-name {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+      }
+
+      .row-name-main {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .row-name-sub {
+        font-size: 11px;
+        color: var(--text-muted);
+        white-space: nowrap;
+      }
+
+      .row-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        justify-content: flex-end;
+      }
+
+      .icon-button {
+        width: 20px;
+        height: 20px;
+        border-radius: 999px;
+        border: 1px solid rgba(31, 41, 55, 0.9);
+        background: rgba(15, 23, 42, 0.98);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        font-size: 10px;
+        color: var(--text-muted);
+        transition: background 0.12s ease, transform 0.1s ease, border-color 0.12s ease, color 0.12s ease;
+      }
+
+      .icon-button:hover {
+        background: rgba(15, 23, 42, 0.98);
+        border-color: rgba(56, 189, 248, 0.9);
+        color: #e0f2fe;
+        transform: translateY(-0.5px);
+      }
+
+      .status-bar {
+        padding: 6px 9px;
+        border-top: 1px solid rgba(31, 41, 55, 0.9);
+        font-size: 11px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        color: var(--text-muted);
+        background: rgba(15, 23, 42, 0.98);
+      }
+
+      .status-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 999px;
+        background: radial-gradient(circle, #bbf7d0, #22c55e);
+        box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.25);
+      }
+
+      .status-right {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .tag {
+        padding: 2px 7px;
+        border-radius: 999px;
+        border: 1px solid rgba(148, 163, 184, 0.5);
+        font-size: 10px;
+        color: var(--text-muted);
+      }
+
+      .table-empty {
+        padding: 20px;
+        text-align: center;
+        color: var(--text-muted);
+      }
+
+      .hidden {
+        display: none !important;
+      }
+
+      @media (max-width: 960px) {
+        body {
+          padding: 12px;
+        }
+
+        .app-shell {
+          min-height: auto;
+        }
+
+        .app-content {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .header-actions {
+          display: none;
+        }
+      }
+
+      @media (max-width: 640px) {
+        .app-shell {
+          border-radius: 24px;
+        }
+
+        .app-inner {
+          border-radius: 24px;
+          padding: 14px 14px 16px;
+        }
+
+        .card {
+          padding: 14px 12px 12px;
+        }
+
+        .table-header,
+        .table-row {
+          grid-template-columns: 32px 28px minmax(0, 2.4fr) minmax(0, 1.8fr) 36px;
+        }
+
+        .col-size {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app-shell">
+      <div class="sparkle"></div>
+      <div class="app-inner">
+        <header class="app-header">
+          <div class="brand">
+            <div class="brand-logo">
+              <span class="brand-initials">S3</span>
+            </div>
+            <div class="brand-text">
+              <div class="brand-title">Object Storage Console</div>
+              <div class="brand-subtitle">Управление S3-совместимыми хранилищами</div>
+            </div>
+          </div>
+          <div class="header-actions">
+            <div class="chip chip-accent">
+              <span class="chip-dot"></span>
+              <span>S3 Browser • реальное подключение</span>
+            </div>
+            <div class="chip" id="connection-status">
+              <span class="chip-dot"></span>
+              <span>Состояние: не подключено</span>
+            </div>
+          </div>
+        </header>
+
+        <div class="header-tabs">
+          <button class="tab tab-active" data-view="auth">
+            Авторизация
+            <span class="badge">S3 endpoint</span>
+          </button>
+          <button class="tab" data-view="browser">
+            Просмотр файлов
+            <span class="badge">Buckets / Objects</span>
+          </button>
+        </div>
+
+        <div class="divider"></div>
+
+        <main class="app-content view-auth">
+          <section class="card" id="auth-card">
+            <div class="card-inner">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Вход</div>
+                  <p class="card-subtitle">Логин, пароль и бакет.</p>
+                </div>
+              </div>
+
+              <form class="form" id="auth-form">
+                <div class="field-group">
+                  <label for="login">Логин</label>
+                  <input
+                    id="login"
+                    name="login"
+                    class="input"
+                    type="text"
+                    autocomplete="username"
+                    placeholder="Логин"
+                    required
+                  />
+                </div>
+
+                <div class="field-group">
+                  <label for="password">Пароль</label>
+                  <div class="input-row">
+                    <input
+                      id="password"
+                      name="password"
+                      class="input"
+                      type="password"
+                      autocomplete="current-password"
+                      placeholder="Пароль"
+                      required
+                    />
+                    <button type="button" class="btn btn-ghost" id="toggle-password">
+                      <span class="btn-icon">
+                        <span class="eye-icon"></span>
+                      </span>
+                    </button>
+                  </div>
+                  <p class="error-text hidden" id="password-error">Минимум 6 символов.</p>
+                </div>
+
+                <div class="field-group">
+                  <label for="bucket">Бакет</label>
+                  <input
+                    id="bucket"
+                    name="bucket"
+                    class="input"
+                    type="text"
+                    autocomplete="off"
+                    placeholder="Имя бакета"
+                  />
+                </div>
+
+                <div style="display: flex; align-items: center; gap: 10px; margin-top: 2px">
+                  <button type="submit" class="btn btn-primary" id="connect-btn">
+                    Войти
+                    <span class="btn-icon">⮕</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+          </section>
+
+          <section class="card hidden" id="browser-card">
+            <div class="card-inner">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Дерево каталогов</div>
+                  <p class="card-subtitle">Текущая директория, поиск, сортировка и пагинация.</p>
+                </div>
+                <div class="chip" id="session-chip">
+                  <span class="chip-dot"></span>
+                  <span>Сессия: неактивна</span>
+                </div>
+              </div>
+
+              <div class="browser-layout">
+                <div class="browser-toolbar">
+                  <div class="current-path-wrap">
+                    <span class="path-label">Путь:</span>
+                    <div class="breadcrumbs" id="breadcrumbs">
+                      <span class="segment segment-active">Корень</span>
+                    </div>
+                  </div>
+                  <div class="toolbar-right">
+                    <div class="date-filter-wrap">
+                      <label class="date-filter-label">Период:</label>
+                      <input type="date" id="date-from" class="input date-input" title="Дата изменения от" />
+                      <span class="date-sep">—</span>
+                      <input type="date" id="date-to" class="input date-input" title="Дата изменения до" />
+                      <button type="button" class="btn btn-ghost btn-small" id="date-clear">Сбросить</button>
+                      <span class="date-quick-label">Отфильтровать:</span>
+                      <div class="date-quick-select-wrap" id="date-quick-select-wrap">
+                        <button type="button" class="date-quick-trigger" id="date-quick-trigger" aria-expanded="false" aria-haspopup="listbox">
+                          <span class="date-quick-trigger-text" id="date-quick-trigger-text">Период</span>
+                          <span class="date-quick-trigger-arrow">&#9660;</span>
+                        </button>
+                        <div class="date-quick-dropdown hidden" id="date-quick-dropdown" role="listbox">
+                          <div class="date-quick-options">
+                            <button type="button" class="date-quick-opt" data-range="today" role="option">Сегодня</button>
+                            <button type="button" class="date-quick-opt" data-range="yesterday" role="option">Вчера</button>
+                            <button type="button" class="date-quick-opt" data-range="day-before-yesterday" role="option">Позавчера</button>
+                            <button type="button" class="date-quick-opt" data-range="current-week" role="option">Текущая неделя</button>
+                            <button type="button" class="date-quick-opt" data-range="prev-week" role="option">Прошлая неделя</button>
+                            <button type="button" class="date-quick-opt" data-range="7days" role="option">Последние 7 дней</button>
+                            <button type="button" class="date-quick-opt" data-range="current-month" role="option">Текущий месяц</button>
+                            <button type="button" class="date-quick-opt" data-range="prev-month" role="option">Пред. месяц</button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="search-box">
+                      <span style="font-size: 11px">&#128269;</span>
+                      <input
+                        id="search"
+                        class="search-input"
+                        type="search"
+                        placeholder="Поиск по имени"
+                        autocomplete="off"
+                      />
+                    </div>
+                    <div class="page-size-wrap">
+                      <label for="page-size" class="page-size-label">На странице:</label>
+                      <select id="page-size" class="page-size-select">
+                        <option value="10">10</option>
+                        <option value="25" selected>25</option>
+                        <option value="50">50</option>
+                        <option value="100">100</option>
+                        <option value="200">200</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="table-wrapper">
+                  <div class="selection-bar hidden" id="selection-bar">
+                    <span class="selection-count" id="selection-count">Выбрано: 0</span>
+                    <button type="button" class="btn btn-primary btn-small" id="download-selected">Скачать выбранное</button>
+                    <button type="button" class="btn btn-ghost btn-small" id="selection-clear">Снять выбор</button>
+                  </div>
+                  <div class="table-header" id="table-header">
+                    <div class="col-checkbox">
+                      <input type="checkbox" id="select-all" class="row-checkbox" title="Выбрать все на странице" />
+                    </div>
+                    <div class="col-num"></div>
+                    <div class="col-name sortable" data-sort="name">
+                      Имя <span class="sort-arrow"></span>
+                    </div>
+                    <div class="col-size sortable" data-sort="size">Размер <span class="sort-arrow"></span></div>
+                    <div class="col-date sortable" data-sort="date">Изменен <span class="sort-arrow"></span></div>
+                    <div class="col-actions"></div>
+                  </div>
+
+                  <div class="table-body" id="table-body"></div>
+
+                  <div class="pagination-bar">
+                    <div class="pagination-info" id="pagination-info">
+                      Показано 0 из 0
+                    </div>
+                    <div class="pagination-controls">
+                      <button type="button" class="btn btn-ghost pagination-btn" id="page-prev" disabled>&#8592;</button>
+                      <span class="page-numbers" id="page-numbers"></span>
+                      <button type="button" class="btn btn-ghost pagination-btn" id="page-next" disabled>&#8594;</button>
+                    </div>
+                  </div>
+
+                  <div class="status-bar">
+                    <div style="display: inline-flex; align-items: center; gap: 6px">
+                      <span class="status-dot"></span>
+                      <span id="status-text">Не подключено</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        const tabs = document.querySelectorAll(".tab");
+        const authCard = document.getElementById("auth-card");
+        const browserCard = document.getElementById("browser-card");
+        const appContent = document.querySelector(".app-content");
+        const form = document.getElementById("auth-form");
+        const passwordInput = document.getElementById("password");
+        const passwordError = document.getElementById("password-error");
+        const togglePassword = document.getElementById("toggle-password");
+        const connectBtn = document.getElementById("connect-btn");
+        const tableBody = document.getElementById("table-body");
+        const statusText = document.getElementById("status-text");
+        const searchInput = document.getElementById("search");
+        const breadcrumbsEl = document.getElementById("breadcrumbs");
+        const pageSizeSelect = document.getElementById("page-size");
+        const pagePrevBtn = document.getElementById("page-prev");
+        const pageNextBtn = document.getElementById("page-next");
+        const pageNumbersEl = document.getElementById("page-numbers");
+        const paginationInfoEl = document.getElementById("pagination-info");
+        const tableHeader = document.getElementById("table-header");
+        const dateFromInput = document.getElementById("date-from");
+        const dateToInput = document.getElementById("date-to");
+        const dateClearBtn = document.getElementById("date-clear");
+        const dateQuickTrigger = document.getElementById("date-quick-trigger");
+        const dateQuickTriggerText = document.getElementById("date-quick-trigger-text");
+        const dateQuickDropdown = document.getElementById("date-quick-dropdown");
+        const dateQuickSelectWrap = document.getElementById("date-quick-select-wrap");
+        const selectAllCheckbox = document.getElementById("select-all");
+        const selectionBar = document.getElementById("selection-bar");
+        const selectionCountEl = document.getElementById("selection-count");
+        const downloadSelectedBtn = document.getElementById("download-selected");
+        const selectionClearBtn = document.getElementById("selection-clear");
+
+        const API_BASE = "http://localhost:8080";
+        let accessToken = null;
+        let isConnected = false;
+        let currentPrefix = "";
+        let allObjects = [];
+        let currentPage = 1;
+        let sortBy = "name";
+        let sortDir = "asc";
+        var selectedKeys = {};
+        var selectedQuickRange = null;
+        var QUICK_RANGE_LABELS = { today: "Сегодня", yesterday: "Вчера", "day-before-yesterday": "Позавчера", "current-week": "Текущая неделя", "prev-week": "Прошлая неделя", "7days": "Последние 7 дней", "current-month": "Текущий месяц", "prev-month": "Пред. месяц" };
+
+        function apiFetch(path, options = {}) {
+          const url = path.startsWith("http") ? path : API_BASE + path;
+          const headers = { "Content-Type": "application/json", ...options.headers };
+          if (accessToken) headers["Authorization"] = "Bearer " + accessToken;
+          return fetch(url, { ...options, headers }).then(function (r) {
+            if (!r.ok) {
+              return r.json()
+                .then(function (e) { throw new Error(e.message || r.statusText); })
+                .catch(function () { throw new Error(r.statusText); });
+            }
+            const ct = r.headers.get("Content-Type");
+            if (ct && ct.includes("application/json")) return r.json();
+            return r.text().then(function (t) { return t ? JSON.parse(t) : null; });
+          });
+        }
+
+        function setView(view) {
+          tabs.forEach((tab) => {
+            const isActive = tab.dataset.view === view;
+            tab.classList.toggle("tab-active", isActive);
+          });
+          if (view === "auth") {
+            authCard.classList.remove("hidden");
+            browserCard.classList.add("hidden");
+            appContent.classList.remove("view-browser");
+            appContent.classList.add("view-auth");
+          } else {
+            authCard.classList.add("hidden");
+            browserCard.classList.remove("hidden");
+            appContent.classList.remove("view-auth");
+            appContent.classList.add("view-browser");
+          }
+        }
+
+        tabs.forEach(function (tab) {
+          tab.addEventListener("click", function () {
+            setView(tab.dataset.view);
+          });
+        });
+
+        togglePassword.addEventListener("click", function () {
+          const isPassword = passwordInput.type === "password";
+          passwordInput.type = isPassword ? "text" : "password";
+          const eyeIcon = togglePassword.querySelector(".eye-icon");
+          if (eyeIcon) {
+            if (isPassword) {
+              eyeIcon.classList.remove("hidden");
+              togglePassword.classList.add("password-visible");
+            } else {
+              eyeIcon.classList.add("hidden");
+              togglePassword.classList.remove("password-visible");
+            }
+          }
+        });
+
+        passwordInput.addEventListener("input", function () {
+          if (passwordInput.value.length >= 6 || !passwordInput.value) {
+            passwordInput.classList.remove("input-error");
+            passwordError.classList.add("hidden");
+          }
+        });
+
+        form.addEventListener("submit", async (event) => {
+          event.preventDefault();
+          if (passwordInput.value.length < 6) {
+            passwordInput.classList.add("input-error");
+            passwordError.classList.remove("hidden");
+            return;
+          }
+
+          connectBtn.disabled = true;
+          const originalText = connectBtn.textContent;
+          connectBtn.textContent = "Вход...";
+
+          try {
+            const login = document.getElementById("login").value.trim();
+            const password = passwordInput.value.trim();
+            const res = await apiFetch("/auth/login", {
+              method: "POST",
+              body: JSON.stringify({ username: login, password }),
+            });
+            accessToken = res.accessToken;
+            isConnected = true;
+
+            const statusChip = document.getElementById("connection-status");
+            if (statusChip) {
+              statusChip.innerHTML = '<span class="chip-dot" style="background: radial-gradient(circle, #bbf7d0, #22c55e); box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.3);"></span><span>Состояние: подключено</span>';
+              statusChip.style.borderColor = "rgba(34, 197, 94, 0.6)";
+            }
+
+            connectBtn.disabled = false;
+            connectBtn.textContent = originalText;
+
+            currentPrefix = "";
+            currentPage = 1;
+            await loadObjects("");
+            updateBreadcrumbs();
+            setView("browser");
+          } catch (error) {
+            connectBtn.disabled = false;
+            connectBtn.textContent = originalText;
+            alert("Ошибка входа: " + (error.message || "Неизвестная ошибка"));
+          }
+        });
+
+        function getPageSize() {
+          var n = parseInt(pageSizeSelect.value, 10);
+          return n > 0 ? n : 25;
+        }
+
+        function parseItemDate(item) {
+          var raw = item.date || item.updatedAt;
+          if (!raw) return null;
+          if (typeof raw === "string" && raw.length >= 10) {
+            var part = raw.substring(0, 10).replace(/\./g, "-");
+            var d = new Date(part);
+            return isNaN(d.getTime()) ? null : d;
+          }
+          var d = new Date(raw);
+          return isNaN(d.getTime()) ? null : d;
+        }
+
+        function filterByDateRange(rows) {
+          var from = dateFromInput.value;
+          var to = dateToInput.value;
+          if (!from && !to) return rows;
+          var fromTime = from ? new Date(from).getTime() : 0;
+          var toTime = to ? new Date(to + "T23:59:59.999").getTime() : Number.MAX_SAFE_INTEGER;
+          return rows.filter(function (item) {
+            var itemDate = parseItemDate(item);
+            if (!itemDate) return true;
+            var t = itemDate.getTime();
+            return t >= fromTime && t <= toTime;
+          });
+        }
+
+        function applySort(list, by, dir) {
+          var mult = dir === "asc" ? 1 : -1;
+          return list.slice().sort(function (a, b) {
+            if (by === "name") return mult * (a.name || "").localeCompare(b.name || "");
+            if (by === "size") return mult * ((a.sizeBytes != null ? a.sizeBytes : -1) - (b.sizeBytes != null ? b.sizeBytes : -1));
+            if (by === "date") {
+              var da = a.date ? new Date(a.date).getTime() : 0;
+              var db = b.date ? new Date(b.date).getTime() : 0;
+              return mult * (da - db);
+            }
+            return 0;
+          });
+        }
+
+        function createRow(cells) {
+          var row = document.createElement("div");
+          row.className = "table-row";
+          for (var i = 0; i < cells.length; i++) {
+            var cell = cells[i];
+            var div = document.createElement("div");
+            if (cell.className) div.className = cell.className;
+            if (cell.content instanceof Node) div.appendChild(cell.content);
+            else div.textContent = cell.content || "";
+            row.appendChild(div);
+          }
+          return row;
+        }
+
+        function updateSelectionBar() {
+          var n = Object.keys(selectedKeys).length;
+          if (selectionBar) selectionBar.classList.toggle("hidden", n === 0);
+          if (selectionCountEl) selectionCountEl.textContent = "Выбрано: " + n;
+        }
+
+        function updateSelectAllState() {
+          if (!selectAllCheckbox) return;
+          var rows = tableBody.querySelectorAll(".row-checkbox-item");
+          var checked = 0;
+          for (var i = 0; i < rows.length; i++) {
+            if (rows[i].checked) checked++;
+          }
+          selectAllCheckbox.checked = rows.length > 0 && checked === rows.length;
+          selectAllCheckbox.indeterminate = checked > 0 && checked < rows.length;
+        }
+
+        function updateSortUI() {
+          if (!tableHeader) return;
+          var els = tableHeader.querySelectorAll(".sortable");
+          for (var i = 0; i < els.length; i++) {
+            var el = els[i];
+            el.classList.remove("asc", "desc", "active");
+            if (el.dataset.sort === sortBy) el.classList.add("active", sortDir);
+          }
+        }
+
+        function updatePagination(total) {
+          var pageSize = getPageSize();
+          var totalPages = Math.max(1, Math.ceil(total / pageSize));
+          if (currentPage > totalPages) currentPage = totalPages;
+
+          if (total === 0) {
+            paginationInfoEl.textContent = "Нет записей";
+          } else {
+            var from = (currentPage - 1) * pageSize + 1;
+            var to = Math.min(currentPage * pageSize, total);
+            paginationInfoEl.textContent = "Показано " + from + "–" + to + " из " + total;
+          }
+
+          pagePrevBtn.disabled = currentPage <= 1;
+          pageNextBtn.disabled = currentPage >= totalPages;
+
+          pageNumbersEl.innerHTML = "";
+          var fromPage = Math.max(1, currentPage - 2);
+          var toPage = Math.min(totalPages, currentPage + 2);
+          for (var i = fromPage; i <= toPage; i++) {
+            var span = document.createElement("span");
+            span.className = "page-num" + (i === currentPage ? " active" : "");
+            span.textContent = i;
+            (function (p) {
+              span.addEventListener("click", function () { currentPage = p; renderObjectsList(); });
+            })(i);
+            pageNumbersEl.appendChild(span);
+          }
+        }
+
+        async function loadObjects(path) {
+          if (!isConnected || !accessToken) {
+            statusText.textContent = "Не подключено";
+            return;
+          }
+
+          currentPrefix = path;
+          currentPage = 1;
+          tableBody.innerHTML = "";
+          statusText.textContent = "Загрузка...";
+
+          try {
+            var list = await apiFetch("/api/storage/objects?path=" + encodeURIComponent(path));
+            allObjects = (list || []).map(function (item) {
+              return {
+                type: item.type === "DIRECTORY" ? "folder" : "file",
+                name: item.name,
+                key: item.path,
+                path: item.path,
+                size: null,
+                sizeBytes: null,
+                updatedAt: item.lastModified || "—",
+                date: item.lastModified || null
+              };
+            });
+            renderObjectsList();
+          } catch (error) {
+            tableBody.innerHTML = '<div class="table-empty" style="color: var(--danger);">Ошибка: ' + (error.message || "Неизвестная ошибка") + "</div>";
+            statusText.textContent = "Ошибка загрузки";
+            updatePagination(0);
+          }
+        }
+
+        function renderObjectsList() {
+          var query = searchInput.value.trim().toLowerCase();
+          var rows = query ? allObjects.filter(function (o) { return o.name.toLowerCase().indexOf(query) >= 0; }) : allObjects;
+          rows = filterByDateRange(rows);
+          rows = applySort(rows, sortBy, sortDir);
+
+          var pageSize = getPageSize();
+          var total = rows.length;
+          var start = (currentPage - 1) * pageSize;
+          var pageRows = rows.slice(start, start + pageSize);
+
+          tableBody.innerHTML = "";
+
+          if (rows.length === 0) {
+            tableBody.innerHTML = '<div class="table-empty">Объекты не найдены</div>';
+            statusText.textContent = "Объектов: 0" + (query ? " (отфильтровано)" : "");
+            updatePagination(0);
+            updateSortUI();
+            updateSelectionBar();
+            if (selectAllCheckbox) selectAllCheckbox.checked = false;
+            return;
+          }
+
+          for (var idx = 0; idx < pageRows.length; idx++) {
+            var obj = pageRows[idx];
+            var isFolder = obj.type === "folder";
+            var path = obj.path || obj.key;
+
+            var cbWrap = document.createElement("div");
+            cbWrap.className = "col-checkbox";
+            var rowCb = document.createElement("input");
+            rowCb.type = "checkbox";
+            rowCb.className = "row-checkbox row-checkbox-item";
+            rowCb.setAttribute("data-path", path);
+            rowCb.checked = !!selectedKeys[path];
+            rowCb.addEventListener("click", function (e) { e.stopPropagation(); });
+            rowCb.addEventListener("change", function () {
+              var p = this.getAttribute("data-path");
+              if (this.checked) selectedKeys[p] = true; else delete selectedKeys[p];
+              updateSelectionBar();
+              updateSelectAllState();
+            });
+            cbWrap.appendChild(rowCb);
+
+            var nameWrapper = document.createElement("div");
+            nameWrapper.className = "row-name";
+            var icon = document.createElement("span");
+            icon.className = "row-icon";
+            icon.textContent = isFolder ? "\uD83D\uDCC1" : "\uD83D\uDCC4";
+            var text = document.createElement("span");
+            text.className = "row-name-main";
+            text.textContent = obj.name;
+            nameWrapper.appendChild(icon);
+            nameWrapper.appendChild(text);
+
+            var pill = document.createElement("span");
+            pill.className = "pill " + (isFolder ? "pill-folder" : "pill-file");
+            pill.innerHTML = "<span style=\"font-size: 11px\">" + (isFolder ? "\uD83D\uDCC2" : "\uD83D\uDCC4") + "</span> " + obj.type;
+
+            var actions = document.createElement("div");
+            actions.className = "row-actions";
+            if (obj.type === "file") {
+              var downloadBtn = document.createElement("button");
+              downloadBtn.type = "button";
+              downloadBtn.className = "icon-button";
+              downloadBtn.title = "Скачать";
+              downloadBtn.textContent = "\u2B33";
+              (function (key) {
+                downloadBtn.addEventListener("click", function (e) {
+                  e.stopPropagation();
+                  downloadObject(key);
+                });
+              })(obj.key);
+              actions.appendChild(downloadBtn);
+            }
+            var moreBtn = document.createElement("button");
+            moreBtn.type = "button";
+            moreBtn.className = "icon-button";
+            moreBtn.title = "Действия";
+            moreBtn.textContent = "\u22EE";
+            moreBtn.addEventListener("click", function (e) { e.stopPropagation(); });
+            actions.appendChild(moreBtn);
+
+            var row = createRow([
+              { content: cbWrap },
+              { content: String(start + idx + 1), className: "table-cell-muted" },
+              { content: nameWrapper },
+              { content: obj.size || "—", className: "col-size table-cell-muted" },
+              { content: obj.updatedAt || "—", className: "table-cell-muted" },
+              { content: actions }
+            ]);
+
+            if (isFolder) {
+              row.style.cursor = "pointer";
+              (function (keyPath) {
+                row.addEventListener("click", function () {
+                  currentPage = 1;
+                  loadObjects(keyPath.endsWith("/") ? keyPath : keyPath + "/").then(updateBreadcrumbs);
+                });
+              })(obj.path || obj.key);
+            }
+            tableBody.appendChild(row);
+          }
+
+          var dateActive = dateFromInput && dateFromInput.value || dateToInput && dateToInput.value;
+          statusText.textContent = total + " объектов" + (query || dateActive ? " (отфильтровано)" : "");
+          updatePagination(total);
+          updateSortUI();
+          updateSelectionBar();
+          updateSelectAllState();
+        }
+
+        function formatBytes(bytes) {
+          if (!bytes) return "0 B";
+          var k = 1024;
+          var sizes = ["B", "KB", "MB", "GB", "TB"];
+          var i = Math.floor(Math.log(bytes) / Math.log(k));
+          return (Math.round((bytes / Math.pow(k, i)) * 100) / 100) + " " + sizes[i];
+        }
+
+        async function downloadObject(key) {
+          try {
+            const details = await apiFetch("/api/storage/object/details", {
+              method: "POST",
+              body: JSON.stringify({ path: key }),
+            });
+            alert("Размер: " + (details.size != null ? formatBytes(details.size) : "—") + ". Скачивание по API не реализовано.");
+          } catch (e) {
+            alert("Ошибка: " + (e.message || "Неизвестная ошибка"));
+          }
+        }
+
+        function updateBreadcrumbs() {
+          breadcrumbsEl.innerHTML = "";
+
+          var root = document.createElement("span");
+          root.className = "segment " + (currentPrefix === "" ? "segment-active" : "");
+          root.textContent = "Корень";
+          root.style.cursor = "pointer";
+          root.addEventListener("click", function () {
+            loadObjects("").then(updateBreadcrumbs);
+          });
+          breadcrumbsEl.appendChild(root);
+
+          if (currentPrefix && currentPrefix !== "") {
+            var parts = currentPrefix.split("/").filter(function (p) { return p; });
+            for (var index = 0; index < parts.length; index++) {
+              var sep = document.createElement("span");
+              sep.textContent = " / ";
+              breadcrumbsEl.appendChild(sep);
+              var pathPrefix = parts.slice(0, index + 1).join("/") + "/";
+              var pathSegment = document.createElement("span");
+              pathSegment.className = "segment " + (index === parts.length - 1 ? "segment-active" : "");
+              pathSegment.textContent = parts[index];
+              pathSegment.style.cursor = "pointer";
+              pathSegment.addEventListener("click", function (pref) {
+                return function () { loadObjects(pref).then(updateBreadcrumbs); };
+              }(pathPrefix));
+              breadcrumbsEl.appendChild(pathSegment);
+            }
+          }
+        }
+
+        searchInput.addEventListener("input", function () {
+          currentPage = 1;
+          renderObjectsList();
+        });
+
+        function formatDateInput(d) {
+          var y = d.getFullYear();
+          var m = d.getMonth() + 1;
+          var day = d.getDate();
+          return y + "-" + (m < 10 ? "0" : "") + m + "-" + (day < 10 ? "0" : "") + day;
+        }
+
+        function applyQuickDateRange(range) {
+          var today = new Date();
+          today.setHours(0, 0, 0, 0);
+          var from, to;
+          if (range === "today") {
+            from = new Date(today);
+            to = new Date(today);
+          } else if (range === "yesterday") {
+            from = new Date(today);
+            from.setDate(from.getDate() - 1);
+            to = new Date(from);
+          } else if (range === "day-before-yesterday") {
+            from = new Date(today);
+            from.setDate(from.getDate() - 2);
+            to = new Date(from);
+          } else if (range === "current-week") {
+            var dayOfWeek = today.getDay();
+            var toMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+            from = new Date(today);
+            from.setDate(from.getDate() - toMonday);
+            to = new Date(today);
+          } else if (range === "prev-week") {
+            var dayOfWeek = today.getDay();
+            var toMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+            from = new Date(today);
+            from.setDate(from.getDate() - toMonday - 7);
+            to = new Date(from);
+            to.setDate(to.getDate() + 6);
+          } else if (range === "7days") {
+            from = new Date(today);
+            from.setDate(from.getDate() - 6);
+            to = new Date(today);
+          } else if (range === "current-month") {
+            from = new Date(today.getFullYear(), today.getMonth(), 1);
+            to = new Date(today);
+          } else if (range === "prev-month") {
+            from = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+            to = new Date(today.getFullYear(), today.getMonth(), 0);
+          } else {
+            return;
+          }
+          if (dateFromInput) dateFromInput.value = formatDateInput(from);
+          if (dateToInput) dateToInput.value = formatDateInput(to);
+          selectedQuickRange = range;
+          updateQuickSelectorState();
+          currentPage = 1;
+          renderObjectsList();
+        }
+
+        function updateQuickSelectorState() {
+          if (!dateQuickTriggerText) return;
+          dateQuickTriggerText.textContent = selectedQuickRange ? (QUICK_RANGE_LABELS[selectedQuickRange] || "Период") : "Период";
+          var opts = document.querySelectorAll(".date-quick-opt");
+          for (var i = 0; i < opts.length; i++) {
+            var r = opts[i].getAttribute("data-range");
+            opts[i].classList.toggle("active", r === selectedQuickRange);
+          }
+        }
+
+        function openQuickDateDropdown() {
+          if (dateQuickSelectWrap) dateQuickSelectWrap.classList.add("open");
+          if (dateQuickDropdown) dateQuickDropdown.classList.remove("hidden");
+          if (dateQuickTrigger) dateQuickTrigger.setAttribute("aria-expanded", "true");
+        }
+
+        function closeQuickDateDropdown() {
+          if (dateQuickSelectWrap) dateQuickSelectWrap.classList.remove("open");
+          if (dateQuickDropdown) dateQuickDropdown.classList.add("hidden");
+          if (dateQuickTrigger) dateQuickTrigger.setAttribute("aria-expanded", "false");
+        }
+
+        if (dateQuickTrigger && dateQuickDropdown) {
+          dateQuickTrigger.addEventListener("click", function (e) {
+            e.stopPropagation();
+            var isOpen = dateQuickSelectWrap && dateQuickSelectWrap.classList.contains("open");
+            if (isOpen) closeQuickDateDropdown(); else openQuickDateDropdown();
+          });
+          var quickOpts = dateQuickDropdown.querySelectorAll(".date-quick-opt");
+          for (var q = 0; q < quickOpts.length; q++) {
+            (function (opt) {
+              opt.addEventListener("click", function (e) {
+                e.stopPropagation();
+                var range = opt.getAttribute("data-range");
+                if (range) applyQuickDateRange(range);
+                closeQuickDateDropdown();
+              });
+            })(quickOpts[q]);
+          }
+        }
+
+        document.addEventListener("click", function () {
+          if (dateQuickSelectWrap && dateQuickSelectWrap.classList.contains("open")) closeQuickDateDropdown();
+        });
+
+        if (dateFromInput) dateFromInput.addEventListener("change", function () {
+          selectedQuickRange = null;
+          updateQuickSelectorState();
+          currentPage = 1;
+          renderObjectsList();
+        });
+        if (dateToInput) dateToInput.addEventListener("change", function () {
+          selectedQuickRange = null;
+          updateQuickSelectorState();
+          currentPage = 1;
+          renderObjectsList();
+        });
+        if (dateClearBtn) dateClearBtn.addEventListener("click", function () {
+          dateFromInput.value = "";
+          dateToInput.value = "";
+          selectedQuickRange = null;
+          updateQuickSelectorState();
+          currentPage = 1;
+          renderObjectsList();
+        });
+
+        if (selectAllCheckbox) selectAllCheckbox.addEventListener("change", function () {
+          var items = tableBody.querySelectorAll(".row-checkbox-item");
+          for (var i = 0; i < items.length; i++) {
+            var p = items[i].getAttribute("data-path");
+            if (this.checked) selectedKeys[p] = true; else delete selectedKeys[p];
+            items[i].checked = this.checked;
+          }
+          updateSelectionBar();
+        });
+
+        if (downloadSelectedBtn) downloadSelectedBtn.addEventListener("click", function () {
+          var paths = Object.keys(selectedKeys);
+          if (paths.length === 0) return;
+          var files = [];
+          for (var i = 0; i < paths.length; i++) {
+            var o = allObjects.find(function (x) { return (x.path || x.key) === paths[i]; });
+            if (o && o.type === "file") files.push(paths[i]);
+          }
+          if (files.length === 0) {
+            alert("Среди выбранных нет файлов. Папки не скачиваются.");
+            return;
+          }
+          if (files.length === 1) {
+            downloadObject(files[0]);
+            return;
+          }
+          alert("Выбрано файлов: " + files.length + ". Скачивание нескольких файлов по API не реализовано — можно скачивать по одному.");
+        });
+
+        if (selectionClearBtn) selectionClearBtn.addEventListener("click", function () {
+          selectedKeys = {};
+          updateSelectionBar();
+          if (selectAllCheckbox) selectAllCheckbox.checked = false;
+          var items = tableBody.querySelectorAll(".row-checkbox-item");
+          for (var i = 0; i < items.length; i++) items[i].checked = false;
+          updateSelectAllState();
+        });
+
+        pageSizeSelect.addEventListener("change", function () {
+          currentPage = 1;
+          renderObjectsList();
+        });
+
+        pagePrevBtn.addEventListener("click", function () {
+          if (currentPage <= 1) return;
+          currentPage--;
+          renderObjectsList();
+        });
+
+        pageNextBtn.addEventListener("click", function () {
+          currentPage++;
+          renderObjectsList();
+        });
+
+        var sortables = tableHeader.querySelectorAll(".sortable");
+        for (var s = 0; s < sortables.length; s++) {
+          (function (el) {
+            el.addEventListener("click", function () {
+              var key = el.dataset.sort;
+              if (sortBy === key) sortDir = sortDir === "asc" ? "desc" : "asc";
+              else { sortBy = key; sortDir = "asc"; }
+              currentPage = 1;
+              renderObjectsList();
+            });
+          })(sortables[s]);
+        }
+
+        tableBody.innerHTML = '<div class="table-empty">Войдите для просмотра хранилища</div>';
+        statusText.textContent = "Не подключено";
+        updateBreadcrumbs();
+        updatePagination(0);
+      })();
+    </script>
+  </body>
+  </html>
+
+
